@@ -10,11 +10,13 @@
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","mp4-muxer":"https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.mjs"}}</script>
 </head>
-<body data-tab="look">
+<body data-page="design">
 <header>
   <h1>Khối</h1>
   <input id="proj" aria-label="Tên dự án" maxlength="60" spellcheck="false">
-  <div class="grp"><button id="undo" title="Hoàn tác (Ctrl/⌘ Z)" aria-label="Hoàn tác"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/></svg><span>Hoàn tác</span></button><button id="redo" title="Làm lại (Ctrl/⌘ Shift Z)" aria-label="Làm lại"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5m5-5H10a6 6 0 0 0 0 12" transform="translate(0 -3)"/></svg><span>Làm lại</span></button><button id="reset" title="Xoá hết và bắt đầu lại từ đầu" aria-label="Đặt lại từ đầu"><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 14"/></svg><span>Đặt lại</span></button></div>
+  <div id="page" class="seg" role="group" aria-label="Trang làm việc"><button data-p="design" title="Chữ, khối, chất liệu, ánh sáng (M để đổi trang)">Thiết kế</button><button data-p="motion" title="Chuyển động và thời gian (M để đổi trang)">Motion</button></div>
+  <button id="find" title="Tìm thanh chỉnh, chất liệu, phong cách (phím / hoặc ⌘K)" aria-label="Tìm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Tìm mọi thứ</span></button>
+  <div class="grp"><button id="undo" title="Hoàn tác (Ctrl/⌘ Z)" aria-label="Hoàn tác"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/></svg></button><button id="redo" title="Làm lại (Ctrl/⌘ Shift Z)" aria-label="Làm lại"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5m5-5H10a6 6 0 0 0 0 12" transform="translate(0 -3)"/></svg></button><button id="reset" title="Xoá hết và bắt đầu lại từ đầu" aria-label="Đặt lại từ đầu"><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 14"/></svg><span>Đặt lại</span></button></div>
   <button id="real" title="Dò tia sáng để ra ảnh tĩnh thật hơn">Render thật</button><button id="save">Lưu mẫu</button><button id="export" class="hot">Xuất</button>
 </header>
 <main>
@@ -22,19 +24,21 @@
     <canvas id="cv" tabindex="0" aria-label="Khung nhìn 3D. Kéo lớp để dời, kéo chỗ trống để xoay, cuộn để thu phóng."></canvas>
     <p id="boot">Đang tải bộ dựng 3D…</p>
     <svg id="wire" hidden aria-hidden="true"></svg>
+    <svg id="letters" hidden aria-hidden="true"></svg>
     <svg id="brush" hidden aria-hidden="true"><polygon class="lo"/><polygon/></svg>
     <div id="frame" hidden><i></i><button aria-label="Đổi cỡ, góc trên trái"></button><button aria-label="Đổi cỡ, góc trên phải"></button><button aria-label="Đổi cỡ, góc dưới trái"></button><button aria-label="Đổi cỡ, góc dưới phải"></button><output hidden></output></div>
     <div id="tools" class="float" role="toolbar" aria-label="Công cụ">
-      <button data-mode="pick" title="Kéo lớp để dời, kéo góc khung để đổi cỡ (V)">Chọn</button><button data-mode="orbit" title="Xoay góc nhìn (H), hoặc giữ Alt/Option rồi kéo">Nhìn</button><button data-mode="translate" title="Dời theo trục X, Y, Z (G)">Dời</button><button data-mode="rotate" title="Xoay vật (R)">Xoay</button><button data-mode="scale" title="Đổi cỡ (S)">Cỡ</button><button data-mode="wire" hidden title="Kéo, ôm và luồn dây thép gai (W)">Uốn dây</button><button data-mode="snow" hidden title="Quét thêm hoặc xoá tuyết trên chữ (T)">Quét tuyết</button>
+      <button data-mode="pick" title="Kéo lớp để dời, kéo góc khung để đổi cỡ (V)">Chọn</button><button data-mode="letter" hidden title="Dời, xoay, phóng từng ký tự trong lớp chữ (L), hoặc nhấp đúp vào chữ">Từng chữ</button><button data-mode="orbit" title="Xoay góc nhìn (H), hoặc giữ Alt/Option rồi kéo">Nhìn</button><button data-mode="translate" title="Dời theo trục X, Y, Z (G)">Dời</button><button data-mode="rotate" title="Xoay vật (R)">Xoay</button><button data-mode="scale" title="Đổi cỡ (S)">Cỡ</button><button data-mode="wire" hidden title="Kéo, ôm và luồn dây thép gai (W)">Uốn dây</button><button data-mode="snow" hidden title="Quét thêm hoặc xoá tuyết trên chữ (T)">Quét tuyết</button><button data-mode="chip" hidden title="Chấm chỗ muốn vỡ trên chữ (B)">Đục vỡ</button>
     </div>
     <div id="wbar" role="toolbar" aria-label="Uốn dây" hidden></div>
     <div id="views" class="float"></div>
     <div id="play" class="float"><button id="playb" title="Xem chuyển động (Space)">Phát</button><select id="aspect" aria-label="Tỉ lệ khung"></select><button id="fit" title="Đưa về giữa khung (F)">Vừa khung</button></div>
   </section>
-  <nav id="lt" role="tablist" aria-label="Thư viện"><button data-t="look">Phong cách</button><button data-t="layers">Lớp</button><button data-t="mine">Của tôi</button></nav>
-  <aside id="left"><div id="p-look" class="pane"></div><div id="p-layers" class="pane"></div><div id="p-mine" class="pane"></div></aside>
-  <nav id="rt" role="tablist" aria-label="Thuộc tính"><button data-t="shape">Khối</button><button data-t="stroke">Stroke</button><button data-t="mat">Chất liệu</button><button data-t="light">Sáng</button><button data-t="cam">Camera</button><button data-t="move">Motion</button><button data-t="fx">Hiệu ứng</button><button data-t="bg">Nền</button></nav>
-  <aside id="right"><div id="p-shape" class="pane"></div><div id="p-stroke" class="pane"></div><div id="p-mat" class="pane"></div><div id="p-light" class="pane"></div><div id="p-cam" class="pane"></div><div id="p-move" class="pane"></div><div id="p-fx" class="pane"></div><div id="p-bg" class="pane"></div></aside>
+  <section id="time" aria-label="Thời gian"></section>
+  <nav id="lt" role="tablist" aria-label="Thư viện"><button data-t="look">Phong cách</button><button data-t="world">Môi trường</button><button data-t="layers">Lớp</button><button data-t="mine">Của tôi</button><button data-t="kind">Kiểu</button><button data-t="into">Đoạn vào</button></nav>
+  <aside id="left"><div id="p-look" class="pane"></div><div id="p-world" class="pane"></div><div id="p-layers" class="pane"></div><div id="p-mine" class="pane"></div><div id="p-kind" class="pane"></div><div id="p-into" class="pane"></div></aside>
+  <nav id="rt" role="tablist" aria-label="Thuộc tính"><button data-t="text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Chữ</button><button data-t="shape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Khối</button><button data-t="extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6m0 6v6M3 12h6m6 0h6M6 6l3 3m6 6 3 3M18 6l-3 3m-6 6-3 3"/></svg>Trang trí</button><button data-t="mat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M7 11a5.5 5.5 0 0 1 5-4.5"/></svg>Chất liệu</button><button data-t="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2-.5-3 0-6 1-8z"/></svg>Hiệu ứng</button><button data-t="scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Cảnh</button><button data-t="move">Chỉnh</button><button data-t="beat">Nhịp</button><button data-t="lamp">Đèn chạy</button><button data-t="air">Gió, chất lỏng</button></nav>
+  <aside id="right"><div id="p-text" class="pane"></div><div id="p-shape" class="pane"></div><div id="p-extra" class="pane"></div><div id="p-mat" class="pane"></div><div id="p-fx" class="pane"></div><div id="p-scene" class="pane"></div><div id="p-move" class="pane"></div><div id="p-beat" class="pane"></div><div id="p-lamp" class="pane"></div><div id="p-air" class="pane"></div></aside>
 </main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>

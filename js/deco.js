@@ -1,4 +1,5 @@
 // Things around the letters: liquid metal behind them, bead chains and spikes, flying shards, and letters that glow on their own.
+import { tag, code } from './fly.js';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
@@ -9,6 +10,10 @@ export const DECO = {
   metal: { on: false, amount: 1, size: .85, drip: 1 }, beads: { on: false, amount: 1, size: 1, spikes: 1, len: 1 },
   glow: { on: false, pick: [], color: '#ffffff', power: 1.8 }, shards: { on: false, count: 34, size: 1, spread: 1, dust: 260 },
   screws: { on: false, amount: 1, size: 1 }, web: { on: false, amount: 1, size: 1, thick: 1, spiders: 5, body: 1 }, tint: { on: false, pick: [], color: '#ff2f45' }, drip: { on: false, amount: 1, len: 1, size: 1 },
+  goo: { on: false, amount: 1, size: 1, lobes: 1, long: 1, thick: 1, color: '#a8ada0', tint: .5, haze: .55, specks: .5, bend: 1 },
+  core: { on: false, kind: 'board', rams: 1, hoses: 1, armor: .15, wear: 1, steel: '#d6dae0', frame: '#3a3e45', paint: '#d8481a', trace: 0, traceColor: '#ff3a14', traceColor2: '#ffb03a', traceGlow: 1, pulse: .6, amount: 1, size: 1, wires: 1, leds: 1, wall: 1, bright: 1, hot: .5, gold: .5, glow: 1, star: 1, blink: .5, board: '#1c5c3c', led1: '#ff2350', led2: '#ff8a1e', led3: '#3dff9a', led4: '#1a86ff', wire1: '#8c1026', wire2: '#7a2c10', wire3: '#125a50', wire4: '#34204e', print: 1, ink: '#ffffff', words: 'NL-01, INPUT 3.7V, DRIVE/VOLT 3.7, LOOP, ENDPOINT/REV 1.0, LINK PAIRING, SURGE, NODE 07' },
+  vine: { on: false, amount: 1, size: 1, thorns: 1, long: 1, loop: 1, splash: 1, drip: 1, film: .8, crust: .5, stem: 0 },
+  slime: { on: false, amount: 1, reach: 1, thick: 1, web: 1, bub: 1, shine: 1, tint: .5, color: '#dff5ea' },
 };
 export const rng = s => { let a = (s * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 /** Characters that can be lit, in reading order. */
@@ -80,7 +85,7 @@ export function melt(L, h, cells, body) {
   for (let i = 0; i < pos.length; i += 3) { const X = clamp((pos[i] - O[0]) / c, 1, nx - 3), Y = clamp((pos[i + 1] - O[1]) / c, 1, ny - 3), Z = clamp((pos[i + 2] - O[2]) / c, 1, nz - 3), a = g3(X + .9, Y, Z) - g3(X - .9, Y, Z), b = g3(X, Y + .9, Z) - g3(X, Y - .9, Z), d = g3(X, Y, Z + .9) - g3(X, Y, Z - .9), l = Math.hypot(a, b, d) || 1; nor[i] = a / l; nor[i + 1] = b / l; nor[i + 2] = d / l; }
   return solid(new Float32Array(pos), nor, new Uint32Array(idx));
 }
-function solid(pos, nor, idx) {
+export function solid(pos, nor, idx) {
   const G = new THREE.BufferGeometry(), n = pos.length / 3, inf = new Float32Array(n * 2); for (let i = 0; i < n; i++) inf[i * 2] = .2; G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('aInfo', new THREE.BufferAttribute(inf, 2)); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.computeBoundingBox(); G.computeBoundingSphere(); return G;
 }
 /** Many small solids in one mesh. */
@@ -145,17 +150,16 @@ function spike(O, p, P, r, h, b, zb) {
 export function shardMeshes(B, h, d) {
   const r = rng(d.seed * 29 + 11), s = d.shards, c = B.getCenter(new THREE.Vector3()), e = B.getSize(new THREE.Vector3()).multiplyScalar(.5), out = [new Pile(), new Pile(), new Pile()], E = new THREE.Euler(), M = new THREE.Matrix3(), M4 = new THREE.Matrix4(), v = new THREE.Vector3(), ex = Math.max(e.x, e.y * .6) + h * .1, ey = Math.max(e.y, e.x * .6) + h * .1;
   const place = (lo, hi) => { const a = r() * TAU, k = mix(lo, hi, r()); return [Math.cos(a) * ex * k, Math.sin(a) * ey * k, (r() - .5) * 2 * (e.z * .8 + h * .5)]; };
-  const shard = (o, C, len, wide, thin) => { // a sliver with flat, sharp faces
+  const who = [[], [], []]; let np = 0;
+  const shard = (o, C, len, wide, thin) => { const n0 = o.p.length / 3, id = np++; // a sliver with flat, sharp faces
     const n = 4 + Math.floor(r() * 3), rim = [], tip = [[0, 0, thin * (.6 + r() * .4)], [0, 0, -thin * (.4 + r() * .6)]]; for (let i = 0; i < n; i++) { const a = (i + (r() - .5) * .6) / n * TAU, k = .55 + .45 * r(); rim.push([Math.cos(a) * len * k * (i ? 1 : 1.35), Math.sin(a) * wide * k, (r() - .5) * thin * .5]); } for (const t of tip) { t[0] = (r() - .5) * len * .7; t[1] = (r() - .5) * wide * .6; }
     M.setFromMatrix4(M4.makeRotationFromEuler(E.set(r() * TAU, r() * TAU, r() * TAU))); const P = [], N = [], I = [], a3 = new THREE.Vector3(), b3 = new THREE.Vector3(); const tri = (a, b, d3) => { a3.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); b3.set(d3[0] - a[0], d3[1] - a[1], d3[2] - a[2]); a3.cross(b3).normalize(); for (const q of [a, b, d3]) { I.push(P.length / 3); P.push(...q); N.push(a3.x, a3.y, a3.z); } };
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(tip[0], rim[i], rim[j]); tri(tip[1], rim[j], rim[i]); }
-    o.add(P, N, I, (x, y, z, q, t) => { v.set(x, y, z).applyMatrix3(M); t ? q.push(v.x + C[0], v.y + C[1], v.z + C[2]) : q.push(v.x, v.y, v.z); }); };
+    o.add(P, N, I, (x, y, z, q, t) => { v.set(x, y, z).applyMatrix3(M); t ? q.push(v.x + C[0], v.y + C[1], v.z + C[2]) : q.push(v.x, v.y, v.z); }); who[out.indexOf(o)].push([n0, o.p.length / 3, C, code(6, id), C, len]); };
   for (let i = 0; i < s.count; i++) { const L = h * s.size * (.05 + .2 * r() ** 2); shard(out[i % 3], place(.96, 1.02 + .34 * s.spread), L, L * (.22 + .4 * r()), L * (.07 + .1 * r())); }
   for (let i = 0; i < s.dust; i++) { const L = h * (.005 + .012 * r() ** 2); shard(out[i % 3], place(.15, 1.05 + .45 * s.spread), L, L * .8, L * .5); }
-  return { c, list: out.map(o => o.mesh()) };
+  return { c, list: out.map((o, i) => { const G = o.mesh(); if (G) { const [F, O] = tag(G.attributes.position.count, who[i]); G.setAttribute('aFly', new THREE.BufferAttribute(F, 4)); G.setAttribute('aFrom', new THREE.BufferAttribute(O, 4)); } return G; }) };
 }
-/** Drift that starts and ends in the same place. */
-export function driftShards(m, i, c, pose) { const a = (pose ?? 0) * TAU + i * 2.1, k = pose == null ? 0 : 1, s = Math.sin(a) - Math.sin(i * 2.1), q = Math.cos(a) - Math.cos(i * 2.1); m.rotation.set(k * .05 * q, k * .07 * s, k * .06 * q * (i % 2 ? -1 : 1)); m.scale.setScalar(1 + k * .035 * s); m.position.copy(c); }
 
 /** Words in a tunnel repeat for ever, so whatever hangs on the first phrase is copied to all of them. */
 export function repeatTurns(G, S) {
@@ -167,4 +171,16 @@ export function repeatTurns(G, S) {
 export function splitGlow(G, lit) {
   const I = G.index.array, a = [], b = []; for (let i = 0; i < I.length; i += 3) (lit[I[i]] + lit[I[i + 1]] + lit[I[i + 2]] > 1.5 ? b : a).push(I[i], I[i + 1], I[i + 2]); if (!b.length) return null;
   const o = new THREE.BufferGeometry(); for (const k in G.attributes) o.setAttribute(k, G.attributes[k].clone()); o.setIndex(b); o.boundingBox = G.boundingBox.clone(); o.boundingSphere = G.boundingSphere?.clone() || null; o.userData.fitBox = G.userData.fitBox; G.setIndex(a.length ? a : [0, 0, 0]); return o;
+}
+
+/** Note on every triangle which letter it belongs to (4 per letter on top of the side value), so each can wear its own style. A separate piece is one letter as a whole. */
+export function ownLetters(G, at) {
+  const I = G.index.array, P = G.userData.flat || G.attributes.position.array, n = P.length / 3, up = Int32Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < I.length; i += 3) { const a = root(I[i]), b = root(I[i + 1]), c = root(I[i + 2]); up[b] = a; up[c] = a; } const T = new Int16Array(I.length / 3), V = new Map();
+  for (let t = 0; t < T.length; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3; T[t] = at((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3); const r = root(I[t * 3]), v = V.get(r) || V.set(r, new Map()).get(r); v.set(T[t], (v.get(T[t]) || 0) + 1); }
+  const whole = new Map(); for (const [r, v] of V) { let s = 0, m = 0, k = 0; for (const [id, c] of v) { s += c; if (c > m) { m = c; k = id; } } if (m > s * .8) whole.set(r, k); }
+  const own = new Int16Array(n).fill(-1), from = [], twin = new Map(), J = new Uint32Array(I.length); for (let i = 0; i < I.length; i++) { const v = I[i], id = whole.get(root(v)) ?? T[i / 3 | 0]; if (own[v] < 0) own[v] = id; if (own[v] === id) J[i] = v; else { const k = v * 256 + id; let q = twin.get(k); if (q === undefined) { q = n + from.length; from.push([v, id]); twin.set(k, q); } J[i] = q; } }
+  const wide = (a, s) => { const o = new a.constructor((n + from.length) * s); o.set(a); from.forEach(([v], i) => { for (let j = 0; j < s; j++) o[(n + i) * s + j] = a[v * s + j]; }); return o; };
+  if (from.length) { for (const k in G.attributes) { const a = G.attributes[k]; G.setAttribute(k, new THREE.BufferAttribute(wide(a.array, a.itemSize), a.itemSize, a.normalized)); } if (G.userData.flat) G.userData.flat = wide(G.userData.flat, 3); }
+  const A = G.attributes.aInfo; for (let i = 0; i < A.count; i++) A.setY(i, A.getY(i) + 4 * ((i < n ? Math.max(0, own[i]) : from[i - n][1]) + 1)); G.setIndex(new THREE.BufferAttribute(J, 1)); return G;
 }

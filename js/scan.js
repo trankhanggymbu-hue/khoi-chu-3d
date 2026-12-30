@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { VS } from './env.js';
 
-/** avg stands in for the scan while it loads, and in GLB / OBJ files. Sources: Poly Haven and ambientCG, both CC0; hoar from a public domain photo on Wikimedia Commons. */
+/** avg stands in for the scan while it loads, and in GLB / OBJ files. Sources: Poly Haven, ambientCG and OpenGameArt (blood), all CC0; hoar from a public domain photo on Wikimedia Commons. */
 export const SCANS = {
   boulder: { name: 'Đá xám', avg: '#a6998a' },
   lichen: { name: 'Đá bám địa y', avg: '#6a6955' },
   moss: { name: 'Rêu mịn', avg: '#486417' },
   // metal: the last picture says where the surface is bare metal, instead of how dark its hollows are
   smudge: { name: 'Kim loại vân tay', avg: '#dcdcdc', metal: 1 },
+  worn: { name: 'Thép cũ xước dọc', avg: '#cdcdcd', metal: 1 },
   brushed: { name: 'Thép xước phay', avg: '#dcdcdc', metal: 1 },
   powder: { name: 'Thép sơn tĩnh điện', avg: '#dcdcdc', metal: 1 },
   foil: { name: 'Giấy bạc nhăn', avg: '#dcdcdc', metal: 1 },
@@ -23,12 +24,21 @@ export const SCANS = {
   ice: { name: 'Nước đá nứt', avg: '#ffffff', metal: 4 },
   hoar: { name: 'Hoa băng', avg: '#d5dbe2' },
   snow: { name: 'Tuyết', avg: '#f2f5f9', metal: 5 },
+  chalk: { name: 'Đá trắng phấn', avg: '#e6e8e6' },
   chip: { name: 'Sơn trầy xước', avg: '#e0e0e0', metal: 2 },
   // metal 6: polished stone. The picture only says where the veins are; both colours are the user's. share: how much of the face they take, calm: veins fade out in places
   marble: { name: 'Cẩm thạch', avg: '#ffffff', metal: 6, share: .07, calm: 1 },
+  // metal 7: metal eaten by a crust. Colour is the grain alone, height says where the crust comes first, the last picture where the metal still shines. Metal026 and Rust005, ambientCG
+  gore: { name: 'Gỉ máu lấm tấm', avg: '#b4b4b4', metal: 7 },
+  // metal 8: leathery steel. Red is its own light and dark, green and blue the slope of the pores, height and the last picture belong to the pores too. Metal046A and Sponge001, ambientCG
+  slick: { name: 'Thép da rỗ', avg: '#8c8c8c', metal: 8 },
+  // metal 9: modelling clay. Red is its light and dark, green and blue the slope of the seams where clay was pressed onto clay, the last picture how deep those seams are. Clay005 and Clay009, ambientCG
+  clay: { name: 'Đất nặn vân tay', avg: '#ffffff', metal: 9 },
   jade: { name: 'Đá vân sợi', avg: '#ffffff', metal: 6, share: .45, calm: 0 },
 };
 // Layer 0 is the plant sheet; each scan in use then gets a pair of layers, so memory only grows with what is on screen.
+/** Blood: ink splats, runs and wiped paint from real scans. Colour is the distance to the film's edge (.5 on it), the data sheet its slope, height, how much was laid down, and how deep the pool is. Loaded only when a stain is on. */
+SCANS.blood = { name: '', avg: '#ffffff', hidden: true };
 const slots = [];
 /** Grass blades (left half, eight strips) and daisies (right half). uPl turns on once the sheet is loaded. */
 export const plantU = { value: 0 };
@@ -58,7 +68,7 @@ function draw(ids) {
   for (const id of ids) {
   const plant = id === 'plant', tx = sheets[id].map(im => { const t = new THREE.Texture(im); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }), i = plant ? 0 : 1 + slots.indexOf(id) * 2;
   PACK.uniforms.a.value = tx[0]; PACK.uniforms.b.value = tx[1];
-  for (const k of plant ? [0] : [0, 1]) { PACK.uniforms.k.value = k; R.setRenderTarget(rt, i + k); R.render(quad, cam); }
+  for (const k of plant ? [0] : [0, 1]) { PACK.uniforms.k.value = id === 'pcb' ? 0 : k; if (id === 'pcb') PACK.uniforms.a.value = tx[k]; R.setRenderTarget(rt, i + k); R.render(quad, cam); }
   tx.forEach(t => t.dispose()); ready[id] = true; if (plant) plantU.value = 1;
   }
   R.setRenderTarget(old); R.state.bindTexture(gl.TEXTURE_2D_ARRAY, R.properties.get(rt.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); R.state.unbindTexture();
@@ -74,4 +84,7 @@ function load(id) {
   jobs[id] ||= fetchScan(id).then(() => done(), e => { console.warn(e); setTimeout(() => { delete jobs[id]; }, 4000); });
 }
 export const usePlants = () => { if (!ready.plant) load('plant'); };
+/** Two sheets of circuit photographs. Answers the layer of the first, or 0 while they are on their way. */
+export const usePcb = () => { if (ready.pcb) return 1 + slots.indexOf('pcb') * 2; load('pcb'); return 0; };
+export const pcbSheets = () => sheets.pcb || null;
 export const scansReady = () => Promise.all(Object.values(jobs));
